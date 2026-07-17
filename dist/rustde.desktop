@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=RustDE
+Comment=Hardware-accelerated Rust Wayland desktop
+Exec=rustde-session
+Type=Application
+DesktopNames=RustDE
+

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=RustDE
+export XDG_CURRENT_DESKTOP=RustDE
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export GDK_BACKEND=wayland
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    printf '%s\n' "rustde-session: XDG_RUNTIME_DIR is not set; start RustDE from a logind session." >&2
+    exit 1
+fi
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session rustde --tty-udev
+fi
+
+exec rustde --tty-udev
+

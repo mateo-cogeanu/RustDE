@@ -1,0 +1,13 @@
+[package]
+name = "rustde-shell"
+description = "Graphical wallpaper, panel and application launcher for RustDE"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+gtk4-layer-shell = "0.8"
+
