@@ -75,17 +75,46 @@ fn main() {
 }
 
 fn find_moc() -> PathBuf {
-    let candidates = env::var_os("MOC").map(PathBuf::from).into_iter().chain([
+    let mut candidates = env::var_os("MOC")
+        .map(PathBuf::from)
+        .into_iter()
+        .collect::<Vec<_>>();
+
+    // Distributions deliberately keep Qt's build tools outside PATH. Ask Qt
+    // where its host tools live before falling back to known layouts.
+    for qmake in ["qmake6", "qmake"] {
+        for key in ["QT_HOST_LIBEXECS", "QT_INSTALL_LIBEXECS"] {
+            if let Some(directory) = qmake_query(qmake, key) {
+                candidates.push(directory.join("moc"));
+            }
+        }
+    }
+    candidates.extend([
         PathBuf::from("moc6"),
         PathBuf::from("moc"),
+        PathBuf::from("/usr/lib/qt6/moc"),
         PathBuf::from("/usr/lib/qt6/libexec/moc"),
         PathBuf::from("/usr/lib/qt6/bin/moc"),
     ]);
 
     for candidate in candidates {
-        if Command::new(&candidate).arg("--version").output().is_ok() {
+        if Command::new(&candidate)
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
             return candidate;
         }
     }
     panic!("Qt moc was not found; install qt6-base and set MOC if it is in a custom location");
+}
+
+fn qmake_query(qmake: &str, key: &str) -> Option<PathBuf> {
+    let output = Command::new(qmake).args(["-query", key]).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let directory = String::from_utf8(output.stdout).ok()?;
+    let directory = directory.trim();
+    (!directory.is_empty()).then(|| PathBuf::from(directory))
 }
