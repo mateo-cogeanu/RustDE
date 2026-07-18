@@ -11,6 +11,7 @@
 #include <LayerShellQt/Window>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QMargins>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -99,12 +100,15 @@ void ShellController::launch(const QString &command) const
 
 void ShellController::openHome() const
 {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir::homePath()));
+    if (!launchMatching({QStringLiteral("pcmanfm-qt"), QStringLiteral("dolphin"), QStringLiteral("qtfm")})) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QDir::homePath()));
+    }
 }
 
 void ShellController::openBrowser() const
 {
-    if (!launchMatching({QStringLiteral("browser"), QStringLiteral("firefox"), QStringLiteral("chromium"), QStringLiteral("chrome")})) {
+    if (!launchMatching({QStringLiteral("falkon"), QStringLiteral("qutebrowser"), QStringLiteral("browser"),
+                         QStringLiteral("firefox"), QStringLiteral("chromium"), QStringLiteral("chrome")})) {
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://duckduckgo.com")));
     }
 }
@@ -116,8 +120,9 @@ void ShellController::openTerminal() const
         launch(configured);
         return;
     }
-    for (const QString &candidate : {QStringLiteral("foot"), QStringLiteral("kitty"), QStringLiteral("alacritty"),
-                                     QStringLiteral("wezterm"), QStringLiteral("konsole"), QStringLiteral("xterm")}) {
+    for (const QString &candidate : {QStringLiteral("qterminal"), QStringLiteral("konsole"), QStringLiteral("cool-retro-term"),
+                                     QStringLiteral("foot"), QStringLiteral("kitty"), QStringLiteral("alacritty"),
+                                     QStringLiteral("wezterm"), QStringLiteral("xterm")}) {
         const QString executable = QStandardPaths::findExecutable(candidate);
         if (!executable.isEmpty() && QProcess::startDetached(executable, QStringList{})) {
             return;
@@ -146,10 +151,11 @@ void ShellController::powerOff() const
 
 bool ShellController::launchMatching(const QStringList &needles) const
 {
-    for (const QVariant &entry : m_applications) {
-        const QVariantMap app = entry.toMap();
-        const QString searchable = app.value(QStringLiteral("search")).toString();
-        for (const QString &needle : needles) {
+    // Candidate order matters: keep the Qt-native choices before fallbacks.
+    for (const QString &needle : needles) {
+        for (const QVariant &entry : m_applications) {
+            const QVariantMap app = entry.toMap();
+            const QString searchable = app.value(QStringLiteral("search")).toString();
             if (searchable.contains(needle, Qt::CaseInsensitive)) {
                 launch(app.value(QStringLiteral("exec")).toString());
                 return true;
@@ -258,8 +264,10 @@ int rustde_qt_main(int argc, char **argv)
     }
 
     using LayerWindow = LayerShellQt::Window;
+    constexpr int panelHeight = 36;
     QQuickView wallpaper(&engine, nullptr);
     QQuickView panel(&engine, nullptr);
+    QQuickView dock(&engine, nullptr);
     QQuickView launcher(&engine, nullptr);
 
     const auto configureWindow = [](QQuickView &window,
@@ -293,8 +301,15 @@ int rustde_qt_main(int argc, char **argv)
                     LayerWindow::Anchors{LayerWindow::AnchorTop,
                                          LayerWindow::AnchorLeft,
                                          LayerWindow::AnchorRight},
-                    48,
+                    panelHeight,
                     LayerWindow::KeyboardInteractivityNone);
+    configureWindow(dock,
+                    "rustde-dock",
+                    LayerWindow::LayerTop,
+                    LayerWindow::Anchors{LayerWindow::AnchorBottom},
+                    0,
+                    LayerWindow::KeyboardInteractivityNone);
+    LayerWindow::get(&dock)->setMargins(QMargins(0, 0, 0, 12));
     configureWindow(launcher,
                     "rustde-launcher",
                     LayerWindow::LayerOverlay,
@@ -317,6 +332,7 @@ int rustde_qt_main(int argc, char **argv)
     };
 
     if (!installContent(wallpaper, "wallpaper") || !installContent(panel, "panel")
+        || !installContent(dock, "dock")
         || !installContent(launcher, "launcher")) {
         return 1;
     }
@@ -330,7 +346,12 @@ int rustde_qt_main(int argc, char **argv)
     panel.setTitle(QStringLiteral("RustDE Panel"));
     panel.setColor(Qt::transparent);
     panel.setFlags(Qt::FramelessWindowHint);
-    panel.resize(screenSize.width(), 48);
+    panel.resize(screenSize.width(), panelHeight);
+
+    dock.setTitle(QStringLiteral("RustDE Dock"));
+    dock.setColor(Qt::transparent);
+    dock.setFlags(Qt::FramelessWindowHint);
+    dock.resize(std::min(470, screenSize.width() - 32), 82);
 
     launcher.setTitle(QStringLiteral("Applications"));
     launcher.setColor(Qt::transparent);
@@ -347,6 +368,7 @@ int rustde_qt_main(int argc, char **argv)
 
     wallpaper.show();
     panel.show();
+    dock.show();
 
     return application.exec();
 }

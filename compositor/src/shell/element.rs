@@ -3,9 +3,7 @@ use std::{borrow::Cow, time::Duration};
 use smithay::{
     backend::renderer::{
         ImportAll, ImportMem, Renderer, Texture,
-        element::{
-            AsRenderElements, solid::SolidColorRenderElement, surface::WaylandSurfaceRenderElement,
-        },
+        element::{AsRenderElements, surface::WaylandSurfaceRenderElement},
     },
     desktop::{
         Window, WindowSurface, WindowSurfaceType, space::SpaceElement,
@@ -33,7 +31,7 @@ use smithay::{
     },
 };
 
-use super::ssd::HEADER_BAR_HEIGHT;
+use super::ssd::{HEADER_BAR_HEIGHT, HeaderBarRenderElement};
 use crate::{RustDEState, focus::PointerFocusTarget, state::Backend};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -416,14 +414,14 @@ impl SpaceElement for WindowElement {
 render_elements!(
     pub WindowRenderElement<R> where R: ImportAll + ImportMem;
     Window=WaylandSurfaceRenderElement<R>,
-    Decoration=SolidColorRenderElement,
+    Decoration=HeaderBarRenderElement<R>,
 );
 
 impl<R: Renderer> std::fmt::Debug for WindowRenderElement<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Window(arg0) => f.debug_tuple("Window").field(arg0).finish(),
-            Self::Decoration(arg0) => f.debug_tuple("Decoration").field(arg0).finish(),
+            Self::Decoration(_) => f.write_str("Decoration"),
             Self::_GenericCatcher(arg0) => f.debug_tuple("_GenericCatcher").field(arg0).finish(),
         }
     }
@@ -432,7 +430,7 @@ impl<R: Renderer> std::fmt::Debug for WindowRenderElement<R> {
 impl<R> AsRenderElements<R> for WindowElement
 where
     R: Renderer + ImportAll + ImportMem,
-    R::TextureId: Clone + Texture + 'static,
+    R::TextureId: Send + Clone + Texture + 'static,
 {
     type RenderElement = WindowRenderElement<R>;
 

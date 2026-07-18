@@ -35,7 +35,8 @@ use crate::{
 
 use super::{
     FullscreenSurface, PointerMoveSurfaceGrab, PointerResizeSurfaceGrab, ResizeData, ResizeEdge,
-    ResizeState, SurfaceData, WindowElement, fullscreen_output_geometry, place_new_window,
+    ResizeState, SurfaceData, WindowElement, client_size_for_window, fullscreen_output_geometry,
+    place_new_window, usable_output_geometry,
 };
 
 impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
@@ -48,6 +49,10 @@ impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
         // of a xdg_surface has to be sent during the commit if
         // the surface is not already configured
         let window = WindowElement(Window::new_wayland_window(surface.clone()));
+        // RustDE owns the window chrome. This gives every cooperating Wayland
+        // client the same draggable title bar and avoids toolkit-specific
+        // white corner fills around rounded client-side decorations.
+        window.set_ssd(true);
         place_new_window(
             &mut self.space,
             self.pointer.current_location(),
@@ -305,21 +310,22 @@ impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
                         .map(|s| &*s == wl_surface)
                         .unwrap_or(false)
                 })
+                .cloned()
                 .unwrap();
 
+            let client_size = client_size_for_window(&window, geometry.size);
             surface.with_pending_state(|state| {
                 state.states.set(xdg_toplevel::State::Fullscreen);
-                state.size = Some(geometry.size);
+                state.size = Some(client_size);
                 state.fullscreen_output = wl_output;
             });
-            output
-                .user_data()
-                .insert_if_missing(FullscreenSurface::default);
-            output
-                .user_data()
-                .get::<FullscreenSurface>()
-                .unwrap()
-                .set(window.clone());
+            // Keep fullscreen surfaces in the normal scene graph. RustDE's
+            // fullscreen is intentionally panel-safe so the menu bar and the
+            // server-side traffic-light controls stay visible and usable.
+            if let Some(fullscreen) = output.user_data().get::<FullscreenSurface>() {
+                fullscreen.clear();
+            }
+            self.space.map_element(window.clone(), geometry.loc, true);
             trace!("Fullscreening: {:?}", window);
         }
 
@@ -357,8 +363,6 @@ impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
     }
 
     fn maximize_request(&mut self, surface: ToplevelSurface) {
-        // NOTE: This should use layer-shell when it is implemented to
-        // get the correct maximum size
         let window = self.window_for_surface(surface.wl_surface()).unwrap();
         let outputs_for_window = self.space.outputs_for_element(&window);
         let output = outputs_for_window
@@ -367,11 +371,12 @@ impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
             .or_else(|| self.space.outputs().next())
             // Assumes that at least one output exists
             .expect("No outputs found");
-        let geometry = self.space.output_geometry(output).unwrap();
+        let geometry = usable_output_geometry(output, &self.space).unwrap();
+        let client_size = client_size_for_window(&window, geometry.size);
 
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Maximized);
-            state.size = Some(geometry.size);
+            state.size = Some(client_size);
         });
         self.space.map_element(window, geometry.loc, true);
 

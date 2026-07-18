@@ -74,7 +74,32 @@ fn fullscreen_output_geometry(
             w.and_then(|w| space.outputs_for_element(w).first().cloned())
         })
         .as_ref()
-        .and_then(|o| space.output_geometry(o))
+        .and_then(|o| usable_output_geometry(o, space))
+}
+
+/// Return the part of an output that is not reserved by layer-shell panels.
+/// Window states must use this instead of the raw output rectangle or their
+/// chrome and controls will end up underneath the desktop menu bar.
+fn usable_output_geometry(
+    output: &Output,
+    space: &Space<WindowElement>,
+) -> Option<Rectangle<i32, Logical>> {
+    let output_geometry = space.output_geometry(output)?;
+    let usable = layer_map_for_output(output).non_exclusive_zone();
+    Some(Rectangle::new(
+        output_geometry.loc + usable.loc,
+        usable.size,
+    ))
+}
+
+fn client_size_for_window(
+    window: &WindowElement,
+    mut size: Size<i32, Logical>,
+) -> Size<i32, Logical> {
+    if window.decoration_state().is_ssd {
+        size.h = (size.h - ssd::HEADER_BAR_HEIGHT).max(1);
+    }
+    size
 }
 
 #[derive(Default)]

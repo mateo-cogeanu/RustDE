@@ -8,6 +8,10 @@ Item {
     id: root
     required property string surfaceKind
     readonly property var shellController: controller
+    readonly property color glassFill: "#b3222938"
+    readonly property color glassEdge: "#66ffffff"
+    readonly property color primaryText: "#f7f9ff"
+    readonly property color secondaryText: "#b9c3d5"
 
     function prepareLauncher() {
         if (surfaceLoader.item && surfaceLoader.item.prepare)
@@ -19,99 +23,184 @@ Item {
         anchors.fill: parent
         sourceComponent: root.surfaceKind === "wallpaper" ? wallpaperComponent
                          : root.surfaceKind === "panel" ? panelComponent
+                         : root.surfaceKind === "dock" ? dockComponent
                          : launcherComponent
     }
 
     Component {
         id: wallpaperComponent
         Rectangle {
+            clip: true
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#08111f" }
-                GradientStop { position: 0.48; color: "#112d46" }
-                GradientStop { position: 1.0; color: "#07566b" }
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#07101f" }
+                GradientStop { position: 0.42; color: "#14284d" }
+                GradientStop { position: 1.0; color: "#3b1762" }
+            }
+
+            Rectangle {
+                width: parent.width * 0.9
+                height: parent.height * 0.7
+                x: parent.width * 0.35
+                y: -parent.height * 0.12
+                rotation: -18
+                radius: width / 2
+                opacity: 0.72
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#bc4b8cff" }
+                    GradientStop { position: 0.48; color: "#583c6df0" }
+                    GradientStop { position: 1.0; color: "#00152d62" }
+                }
+            }
+            Rectangle {
+                width: parent.width * 0.72
+                height: parent.height * 0.5
+                x: -parent.width * 0.18
+                y: parent.height * 0.56
+                rotation: 11
+                radius: height / 2
+                opacity: 0.82
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#c226d8c4" }
+                    GradientStop { position: 0.62; color: "#693157ba" }
+                    GradientStop { position: 1.0; color: "#002d55b6" }
+                }
+            }
+            Rectangle {
+                width: parent.width * 0.44
+                height: width
+                x: parent.width * 0.08
+                y: parent.height * 0.08
+                radius: width / 2
+                opacity: 0.28
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#d8ffffff" }
+                    GradientStop { position: 1; color: "#00ffffff" }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                border.width: 1
+                border.color: "#12ffffff"
             }
         }
     }
 
     Component {
         id: panelComponent
-        Rectangle {
-            color: "#ed08111f"
-            border.color: "#285d7588"
-            border.width: 1
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#d9303545" }
+                    GradientStop { position: 0.12; color: "#cf202633" }
+                    GradientStop { position: 1; color: "#c7161b26" }
+                }
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 1
+                color: "#58ffffff"
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: "#57101722"
+            }
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
-                spacing: 6
+                spacing: 1
 
-                ToolButton {
-                    id: applicationsButton
-                    text: "◈  Applications"
-                    font.bold: true
-                    palette.buttonText: "#edf8ff"
-                    onClicked: root.shellController.toggleLauncherWindow()
-                    background: Rectangle {
-                        radius: 9
-                        color: applicationsButton.hovered ? "#2867e8f9" : "transparent"
+                Repeater {
+                    model: [
+                        { label: "◉", bold: true, action: "launcher" },
+                        { label: "RustDE", bold: true, action: "launcher" },
+                        { label: "File", bold: false, action: "" },
+                        { label: "Edit", bold: false, action: "" },
+                        { label: "View", bold: false, action: "" },
+                        { label: "Window", bold: false, action: "" },
+                        { label: "Help", bold: false, action: "" }
+                    ]
+                    delegate: ToolButton {
+                        id: menuEntry
+                        required property var modelData
+                        implicitHeight: 30
+                        leftPadding: 9
+                        rightPadding: 9
+                        contentItem: Label {
+                            text: menuEntry.modelData.label
+                            color: root.primaryText
+                            font.pixelSize: 13
+                            font.bold: menuEntry.modelData.bold
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+                        background: Rectangle {
+                            radius: 7
+                            color: menuEntry.down ? "#36ffffff" : menuEntry.hovered ? "#24ffffff" : "transparent"
+                            border.color: menuEntry.hovered ? "#20ffffff" : "transparent"
+                        }
+                        onClicked: {
+                            if (menuEntry.modelData.action === "launcher")
+                                root.shellController.toggleLauncherWindow()
+                        }
                     }
-                }
-                ToolButton {
-                    id: filesButton
-                    text: "▣"
-                    palette.buttonText: "#edf8ff"
-                    ToolTip.text: "Files"
-                    ToolTip.visible: hovered
-                    onClicked: root.shellController.openHome()
-                    background: Rectangle { radius: 9; color: filesButton.hovered ? "#2867e8f9" : "transparent" }
-                }
-                ToolButton {
-                    id: browserButton
-                    text: "◎"
-                    palette.buttonText: "#edf8ff"
-                    ToolTip.text: "Web browser"
-                    ToolTip.visible: hovered
-                    onClicked: root.shellController.openBrowser()
-                    background: Rectangle { radius: 9; color: browserButton.hovered ? "#2867e8f9" : "transparent" }
-                }
-                ToolButton {
-                    id: terminalButton
-                    text: ">_"
-                    font.family: "monospace"
-                    palette.buttonText: "#edf8ff"
-                    ToolTip.text: "Terminal"
-                    ToolTip.visible: hovered
-                    onClicked: root.shellController.openTerminal()
-                    background: Rectangle { radius: 9; color: terminalButton.hovered ? "#2867e8f9" : "transparent" }
                 }
 
                 Item { Layout.fillWidth: true }
 
-                Label {
-                    id: clock
-                    color: "#edf8ff"
-                    font.bold: true
-                    text: Qt.formatDateTime(new Date(), "ddd dd MMM  hh:mm")
+                Repeater {
+                    model: ["Wi-Fi", "Sound", "92%"]
+                    delegate: ToolButton {
+                        id: statusEntry
+                        required property string modelData
+                        implicitHeight: 30
+                        leftPadding: 8
+                        rightPadding: 8
+                        contentItem: Label {
+                            text: statusEntry.modelData
+                            color: root.primaryText
+                            font.pixelSize: 12
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            radius: 7
+                            color: statusEntry.hovered ? "#24ffffff" : "transparent"
+                        }
+                    }
+                }
+                ToolButton {
+                    id: clockButton
+                    property string clockText: Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm")
+                    implicitHeight: 30
+                    contentItem: Label { text: clockButton.clockText; color: root.primaryText; font.pixelSize: 12 }
+                    background: Rectangle { radius: 7; color: clockButton.hovered ? "#24ffffff" : "transparent" }
                     Timer {
                         interval: 1000
                         running: true
                         repeat: true
-                        onTriggered: clock.text = Qt.formatDateTime(new Date(), "ddd dd MMM  hh:mm")
+                        onTriggered: clockButton.clockText = Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm")
                     }
                 }
                 ToolButton {
                     id: sessionButton
-                    text: "⏻"
-                    font.pixelSize: 19
-                    palette.buttonText: "#edf8ff"
+                    implicitHeight: 30
+                    contentItem: Label { text: "Power"; color: root.primaryText; font.pixelSize: 12 }
+                    background: Rectangle { radius: 7; color: sessionButton.hovered ? "#24ffffff" : "transparent" }
                     onClicked: sessionMenu.open()
-                    background: Rectangle { radius: 9; color: sessionButton.hovered ? "#2867e8f9" : "transparent" }
-
                     Menu {
                         id: sessionMenu
-                        y: parent.height
+                        y: sessionButton.height
                         MenuItem { text: "Log out"; onTriggered: root.shellController.logout() }
+                        MenuSeparator {}
                         MenuItem { text: "Power off"; onTriggered: root.shellController.powerOff() }
                     }
                 }
@@ -120,49 +209,182 @@ Item {
     }
 
     Component {
+        id: dockComponent
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 7
+                radius: 25
+                color: "#38161d2a"
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: 2
+                anchors.rightMargin: 2
+                anchors.topMargin: 1
+                anchors.bottomMargin: 3
+                radius: 24
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#a65c6477" }
+                    GradientStop { position: 0.18; color: "#9b384153" }
+                    GradientStop { position: 1; color: "#a21a202d" }
+                }
+                border.width: 1
+                border.color: "#7dffffff"
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                anchors.topMargin: 2
+                height: 1
+                color: "#a8ffffff"
+            }
+
+            RowLayout {
+                anchors.centerIn: parent
+                spacing: 9
+                Repeater {
+                    model: [
+                        { icon: "view-grid-symbolic", fallback: "R", tip: "Applications", action: "launcher" },
+                        { icon: "system-file-manager", fallback: "Files", tip: "Files", action: "files" },
+                        { icon: "web-browser", fallback: "Web", tip: "Web browser", action: "browser" },
+                        { icon: "utilities-terminal", fallback: ">_", tip: "Terminal", action: "terminal" },
+                        { icon: "preferences-system", fallback: "Set", tip: "System settings", action: "" }
+                    ]
+                    delegate: ToolButton {
+                        id: dockButton
+                        required property var modelData
+                        implicitWidth: 62
+                        implicitHeight: 62
+                        hoverEnabled: true
+                        ToolTip.text: dockButton.modelData.tip
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        transform: Scale {
+                            origin.x: dockButton.width / 2
+                            origin.y: dockButton.height
+                            xScale: dockButton.hovered ? 1.13 : 1.0
+                            yScale: dockButton.hovered ? 1.13 : 1.0
+                            Behavior on xScale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on yScale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
+                        contentItem: Item {
+                            Image {
+                                id: dockIcon
+                                anchors.centerIn: parent
+                                width: 43
+                                height: 43
+                                sourceSize: Qt.size(86, 86)
+                                source: "image://theme/" + dockButton.modelData.icon
+                                smooth: true
+                            }
+                            Label {
+                                anchors.centerIn: parent
+                                visible: dockIcon.status !== Image.Ready
+                                text: dockButton.modelData.fallback
+                                color: root.primaryText
+                                font.pixelSize: dockButton.modelData.fallback.length > 2 ? 11 : 20
+                                font.bold: true
+                            }
+                        }
+                        background: Rectangle {
+                            radius: 15
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: dockButton.hovered ? "#53ffffff" : "#32ffffff" }
+                                GradientStop { position: 1; color: dockButton.hovered ? "#2528384c" : "#18131a26" }
+                            }
+                            border.width: 1
+                            border.color: dockButton.hovered ? "#8cffffff" : "#34ffffff"
+                        }
+                        onClicked: {
+                            if (dockButton.modelData.action === "launcher") root.shellController.toggleLauncherWindow()
+                            else if (dockButton.modelData.action === "files") root.shellController.openHome()
+                            else if (dockButton.modelData.action === "browser") root.shellController.openBrowser()
+                            else if (dockButton.modelData.action === "terminal") root.shellController.openTerminal()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
         id: launcherComponent
-        Rectangle {
+        Item {
             id: launcherContent
-            radius: 24
-            antialiasing: true
-            color: "#fa0a1525"
-            border.color: "#395fb5c8"
-            border.width: 1
 
             function prepare() {
                 search.text = ""
                 search.forceActiveFocus()
             }
 
-            Shortcut {
-                sequence: "Escape"
-                onActivated: root.shellController.toggleLauncherWindow()
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 10
+                radius: 32
+                color: "#4d050813"
             }
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: 2
+                anchors.rightMargin: 2
+                anchors.topMargin: 1
+                anchors.bottomMargin: 4
+                radius: 30
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#e2465067" }
+                    GradientStop { position: 0.2; color: "#df293246" }
+                    GradientStop { position: 1; color: "#e2131927" }
+                }
+                border.width: 1
+                border.color: "#8bffffff"
+            }
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 18
+                height: 1
+                color: "#b5ffffff"
+            }
+
+            Shortcut { sequence: "Escape"; onActivated: root.shellController.toggleLauncherWindow() }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 26
-                spacing: 14
+                anchors.margins: 32
+                spacing: 17
 
-                Label {
-                    text: "Applications"
-                    color: "#f4fbff"
-                    font.pixelSize: 27
-                    font.bold: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        text: "Applications"
+                        color: root.primaryText
+                        font.pixelSize: 28
+                        font.weight: Font.DemiBold
+                    }
+                    Item { Layout.fillWidth: true }
+                    Label { text: root.shellController.applications.length + " apps"; color: root.secondaryText }
                 }
 
                 TextField {
                     id: search
                     Layout.fillWidth: true
-                    placeholderText: "Search installed applications…"
-                    color: "#f4fbff"
-                    placeholderTextColor: "#8faabc"
-                    leftPadding: 15
-                    rightPadding: 15
+                    Layout.preferredHeight: 44
+                    placeholderText: "Search applications"
+                    color: root.primaryText
+                    placeholderTextColor: "#91a0b6"
+                    selectionColor: "#668bbcff"
+                    leftPadding: 18
+                    rightPadding: 18
                     background: Rectangle {
-                        radius: 12
-                        color: "#16283b"
-                        border.color: search.activeFocus ? "#5dcce0" : "#315064"
+                        radius: 13
+                        color: "#68202736"
+                        border.width: 1
+                        border.color: search.activeFocus ? "#a2a6c8ff" : "#3cffffff"
                     }
                     Keys.onEscapePressed: root.shellController.toggleLauncherWindow()
                 }
@@ -173,7 +395,7 @@ Item {
                     Layout.fillHeight: true
                     clip: true
                     cellWidth: 146
-                    cellHeight: 112
+                    cellHeight: 116
                     model: root.shellController.filteredApplications(search.text)
 
                     delegate: ToolButton {
@@ -181,37 +403,58 @@ Item {
                         required property var modelData
                         width: appGrid.cellWidth - 10
                         height: appGrid.cellHeight - 10
-                        text: appButton.modelData.name
-                        icon.name: appButton.modelData.icon
-                        icon.width: 42
-                        icon.height: 42
-                        display: AbstractButton.TextUnderIcon
                         onClicked: {
                             root.shellController.launch(appButton.modelData.exec)
                             root.shellController.toggleLauncherWindow()
                         }
                         contentItem: Column {
-                            spacing: 7
+                            spacing: 8
                             anchors.centerIn: parent
-                            Image {
+                            Item {
+                                width: 54
+                                height: 54
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: 42
-                                height: 42
-                                source: appButton.modelData.icon ? "image://theme/" + appButton.modelData.icon : ""
-                                visible: status === Image.Ready
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 14
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: "#647da8d8" }
+                                        GradientStop { position: 1; color: "#3d334869" }
+                                    }
+                                    border.color: "#51ffffff"
+                                }
+                                Image {
+                                    id: appIcon
+                                    anchors.centerIn: parent
+                                    width: 45
+                                    height: 45
+                                    sourceSize: Qt.size(90, 90)
+                                    source: appButton.modelData.icon ? "image://theme/" + appButton.modelData.icon : ""
+                                    smooth: true
+                                }
+                                Label {
+                                    anchors.centerIn: parent
+                                    visible: appIcon.status !== Image.Ready
+                                    text: appButton.modelData.name.length ? appButton.modelData.name.charAt(0).toUpperCase() : "•"
+                                    color: root.primaryText
+                                    font.pixelSize: 23
+                                    font.bold: true
+                                }
                             }
                             Label {
-                                width: appGrid.cellWidth - 28
+                                width: appGrid.cellWidth - 26
                                 text: appButton.modelData.name
-                                color: "#f4fbff"
+                                color: root.primaryText
+                                font.pixelSize: 13
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                             }
                         }
                         background: Rectangle {
-                            radius: 14
-                            color: appButton.hovered ? "#2b67e8f9" : "#0dffffff"
-                            border.color: appButton.activeFocus ? "#6bd9ea" : "transparent"
+                            radius: 17
+                            color: appButton.down ? "#35ffffff" : appButton.hovered ? "#24ffffff" : "transparent"
+                            border.width: 1
+                            border.color: appButton.activeFocus ? "#9fb6d5ff" : appButton.hovered ? "#32ffffff" : "transparent"
                         }
                     }
                 }

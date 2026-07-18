@@ -30,7 +30,8 @@ use crate::{RustDEState, focus::KeyboardFocusTarget, state::Backend};
 
 use super::{
     FullscreenSurface, PointerMoveSurfaceGrab, PointerResizeSurfaceGrab, ResizeData, ResizeState,
-    SurfaceData, TouchMoveSurfaceGrab, WindowElement, place_new_window,
+    SurfaceData, TouchMoveSurfaceGrab, WindowElement, client_size_for_window, place_new_window,
+    usable_output_geometry,
 };
 
 #[derive(Debug, Default)]
@@ -73,7 +74,7 @@ impl<BackendData: Backend> XwmHandler for RustDEState<BackendData> {
             unreachable!()
         };
         xsurface.configure(Some(bbox)).unwrap();
-        window.set_ssd(!xsurface.is_decorated());
+        window.set_ssd(true);
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
@@ -144,79 +145,81 @@ impl<BackendData: Backend> XwmHandler for RustDEState<BackendData> {
     }
 
     fn unmaximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        let Some(elem) = self
-            .space
-            .elements()
-            .find(|e| matches!(e.0.x11_surface(), Some(w) if w == &window))
-            .cloned()
-        else {
-            return;
-        };
-
-        window.set_maximized(false).unwrap();
-        if let Some(old_geo) = window
-            .user_data()
-            .get::<OldGeometry>()
-            .and_then(|data| data.restore())
-        {
-            window.configure(old_geo).unwrap();
-            self.space.map_element(elem, old_geo.loc, false);
-        }
+        self.unmaximize_request_x11(&window);
     }
 
     fn fullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        if let Some(elem) = self
+        let elem = self
             .space
             .elements()
             .find(|e| matches!(e.0.x11_surface(), Some(w) if w == &window))
-        {
-            let outputs_for_window = self.space.outputs_for_element(elem);
+            .cloned();
+        if let Some(elem) = elem {
+            let old_geometry = self.space.element_bbox(&elem).unwrap();
+            let outputs_for_window = self.space.outputs_for_element(&elem);
             let output = outputs_for_window
                 .first()
                 // The window hasn't been mapped yet, use the primary output instead
                 .or_else(|| self.space.outputs().next())
                 // Assumes that at least one output exists
                 .expect("No outputs found");
-            let geometry = self.space.output_geometry(output).unwrap();
+            let geometry = usable_output_geometry(output, &self.space).unwrap();
 
             window.set_fullscreen(true).unwrap();
-            elem.set_ssd(false);
-            window.configure(geometry).unwrap();
-            output
+            window.user_data().insert_if_missing(OldGeometry::default);
+            window
                 .user_data()
-                .insert_if_missing(FullscreenSurface::default);
-            output
-                .user_data()
-                .get::<FullscreenSurface>()
+                .get::<OldGeometry>()
                 .unwrap()
-                .set(elem.clone());
+                .save(old_geometry);
+            let client_size = client_size_for_window(&elem, geometry.size);
+            window
+                .configure(Rectangle::new(geometry.loc, client_size))
+                .unwrap();
+            if let Some(fullscreen) = output.user_data().get::<FullscreenSurface>() {
+                fullscreen.clear();
+            }
+            self.space.map_element(elem.clone(), geometry.loc, true);
             trace!("Fullscreening: {:?}", elem);
         }
     }
 
     fn unfullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
-        if let Some(elem) = self
+        let elem = self
             .space
             .elements()
             .find(|e| matches!(e.0.x11_surface(), Some(w) if w == &window))
-        {
+            .cloned();
+        if let Some(elem) = elem {
             window.set_fullscreen(false).unwrap();
-            elem.set_ssd(!window.is_decorated());
-            if let Some(output) = self.space.outputs().find(|o| {
-                o.user_data()
-                    .get::<FullscreenSurface>()
-                    .and_then(|f| f.get())
-                    .map(|w| &w == elem)
-                    .unwrap_or(false)
-            }) {
+            elem.set_ssd(true);
+            let fullscreen_output = self
+                .space
+                .outputs()
+                .find(|o| {
+                    o.user_data()
+                        .get::<FullscreenSurface>()
+                        .and_then(|f| f.get())
+                        .map(|w| w == elem)
+                        .unwrap_or(false)
+                })
+                .cloned();
+            if let Some(output) = fullscreen_output {
                 trace!("Unfullscreening: {:?}", elem);
                 output
                     .user_data()
                     .get::<FullscreenSurface>()
                     .unwrap()
                     .clear();
-                window.configure(self.space.element_bbox(elem)).unwrap();
-                self.backend_data.reset_buffers(output);
+                self.backend_data.reset_buffers(&output);
+            }
+            if let Some(old_geometry) = window
+                .user_data()
+                .get::<OldGeometry>()
+                .and_then(|data| data.restore())
+            {
+                window.configure(old_geometry).unwrap();
+                self.space.map_element(elem, old_geometry.loc, true);
             }
         }
     }
@@ -348,6 +351,27 @@ impl<BackendData: Backend> XwmHandler for RustDEState<BackendData> {
 }
 
 impl<BackendData: Backend> RustDEState<BackendData> {
+    pub fn unmaximize_request_x11(&mut self, window: &X11Surface) {
+        let Some(elem) = self
+            .space
+            .elements()
+            .find(|e| matches!(e.0.x11_surface(), Some(w) if w == window))
+            .cloned()
+        else {
+            return;
+        };
+
+        window.set_maximized(false).unwrap();
+        if let Some(old_geo) = window
+            .user_data()
+            .get::<OldGeometry>()
+            .and_then(|data| data.restore())
+        {
+            window.configure(old_geo).unwrap();
+            self.space.map_element(elem, old_geo.loc, false);
+        }
+    }
+
     pub fn maximize_request_x11(&mut self, window: &X11Surface) {
         let Some(elem) = self
             .space
@@ -366,10 +390,13 @@ impl<BackendData: Backend> RustDEState<BackendData> {
             .or_else(|| self.space.outputs().next())
             // Assumes that at least one output exists
             .expect("No outputs found");
-        let geometry = self.space.output_geometry(output).unwrap();
+        let geometry = usable_output_geometry(output, &self.space).unwrap();
+        let client_size = client_size_for_window(&elem, geometry.size);
 
         window.set_maximized(true).unwrap();
-        window.configure(geometry).unwrap();
+        window
+            .configure(Rectangle::new(geometry.loc, client_size))
+            .unwrap();
         window.user_data().insert_if_missing(OldGeometry::default);
         window
             .user_data()

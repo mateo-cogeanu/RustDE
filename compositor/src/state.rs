@@ -474,19 +474,18 @@ impl<BackendData: Backend> XdgActivationHandler for RustDEState<BackendData> {
 impl<BackendData: Backend> XdgDecorationHandler for RustDEState<BackendData> {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
         use xdg_decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
-        // Set the default to client side
+        // RustDE supplies one consistent, draggable window frame. Asking Qt
+        // and other xdg-decoration clients for SSD also removes the opaque
+        // client-side corner fill that showed through rounded app windows.
         toplevel.with_pending_state(|state| {
-            state.decoration_mode = Some(Mode::ClientSide);
+            state.decoration_mode = Some(Mode::ServerSide);
         });
     }
-    fn request_mode(&mut self, toplevel: ToplevelSurface, mode: DecorationMode) {
+    fn request_mode(&mut self, toplevel: ToplevelSurface, _mode: DecorationMode) {
         use xdg_decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 
         toplevel.with_pending_state(|state| {
-            state.decoration_mode = Some(match mode {
-                DecorationMode::ServerSide => Mode::ServerSide,
-                _ => Mode::ClientSide,
-            });
+            state.decoration_mode = Some(Mode::ServerSide);
         });
 
         if toplevel.is_initial_configure_sent() {
@@ -496,7 +495,7 @@ impl<BackendData: Backend> XdgDecorationHandler for RustDEState<BackendData> {
     fn unset_mode(&mut self, toplevel: ToplevelSurface) {
         use xdg_decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
         toplevel.with_pending_state(|state| {
-            state.decoration_mode = Some(Mode::ClientSide);
+            state.decoration_mode = Some(Mode::ServerSide);
         });
 
         if toplevel.is_initial_configure_sent() {
