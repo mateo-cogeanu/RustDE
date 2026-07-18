@@ -32,7 +32,7 @@ pub struct WindowState {
 pub struct HeaderBar {
     pub pointer_loc: Option<Point<f64, Logical>>,
     pub width: u32,
-    pub background: SolidColorBuffer,
+    pub background: MemoryRenderBuffer,
     pub bottom_border: SolidColorBuffer,
     pub close_button: MemoryRenderBuffer,
     pub close_button_hover: MemoryRenderBuffer,
@@ -55,6 +55,7 @@ const CLOSE_LEFT: i32 = 12;
 const MINIMIZE_LEFT: i32 = 36;
 const MAXIMIZE_LEFT: i32 = 60;
 const HIT_PADDING: f64 = 4.0;
+const WINDOW_CORNER_RADIUS: i32 = 13;
 
 #[derive(Clone, Copy)]
 enum ButtonKind {
@@ -149,6 +150,47 @@ fn traffic_light(rgb: [u8; 3], kind: ButtonKind, show_symbol: bool) -> MemoryRen
         &pixels,
         Fourcc::Argb8888,
         (SIZE, SIZE),
+        SCALE,
+        Transform::Normal,
+        None,
+    )
+}
+
+fn rounded_header(width: u32) -> MemoryRenderBuffer {
+    const SCALE: i32 = 2;
+    let pixel_width = width as i32 * SCALE;
+    let pixel_height = HEADER_BAR_HEIGHT * SCALE;
+    let radius = WINDOW_CORNER_RADIUS * SCALE;
+    let mut pixels = vec![0u8; (pixel_width * pixel_height * 4).max(0) as usize];
+
+    for y in 0..pixel_height {
+        for x in 0..pixel_width {
+            let corner_coverage = if y < radius && x < radius {
+                let dx = x as f64 - radius as f64;
+                let dy = y as f64 - radius as f64;
+                (radius as f64 + 0.75 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
+            } else if y < radius && x >= pixel_width - radius {
+                let dx = x as f64 - (pixel_width - radius - 1) as f64;
+                let dy = y as f64 - radius as f64;
+                (radius as f64 + 0.75 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let highlight = 1.0 - (y as f64 / pixel_height as f64) * 0.12;
+            let alpha = BG_COLOR[3] as f64 * corner_coverage;
+            let channel = |value: f32| (value as f64 * highlight * alpha * 255.0) as u8;
+            let offset = ((y * pixel_width + x) * 4) as usize;
+            pixels[offset] = channel(BG_COLOR[2]);
+            pixels[offset + 1] = channel(BG_COLOR[1]);
+            pixels[offset + 2] = channel(BG_COLOR[0]);
+            pixels[offset + 3] = (alpha * 255.0) as u8;
+        }
+    }
+
+    MemoryRenderBuffer::from_slice(
+        &pixels,
+        Fourcc::Argb8888,
+        (pixel_width, pixel_height),
         SCALE,
         Transform::Normal,
         None,
@@ -273,8 +315,7 @@ impl HeaderBar {
         }
         if width != self.width {
             self.width = width;
-            self.background
-                .update((width as i32, HEADER_BAR_HEIGHT), BG_COLOR);
+            self.background = rounded_header(width);
             self.bottom_border.update((width as i32, 1), BORDER_COLOR);
         }
     }
@@ -358,16 +399,17 @@ where
             ))
             .into(),
         );
-        elements.push(
-            HeaderBarRenderElement::Solid(SolidColorRenderElement::from_buffer(
-                &self.background,
-                location,
-                scale,
-                alpha,
-                Kind::Unspecified,
-            ))
-            .into(),
-        );
+        if let Ok(background) = MemoryRenderBufferRenderElement::from_buffer(
+            renderer,
+            location.to_f64(),
+            &self.background,
+            Some(alpha),
+            None,
+            None,
+            Kind::Unspecified,
+        ) {
+            elements.push(HeaderBarRenderElement::Control(background).into());
+        }
         elements
     }
 }
@@ -380,7 +422,7 @@ impl WindowElement {
                 header_bar: HeaderBar {
                     pointer_loc: None,
                     width: 0,
-                    background: SolidColorBuffer::default(),
+                    background: MemoryRenderBuffer::default(),
                     bottom_border: SolidColorBuffer::default(),
                     close_button: traffic_light(CLOSE_RGB, ButtonKind::Close, false),
                     close_button_hover: traffic_light(CLOSE_RGB, ButtonKind::Close, true),

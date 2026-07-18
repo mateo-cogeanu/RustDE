@@ -65,6 +65,24 @@ impl<BackendData: Backend> XdgShellHandler for RustDEState<BackendData> {
         });
     }
 
+    fn title_changed(&mut self, surface: ToplevelSurface) {
+        let focused = self
+            .seat
+            .get_keyboard()
+            .and_then(|keyboard| keyboard.current_focus())
+            .and_then(|focus| focus.wl_surface().map(|wl_surface| wl_surface.into_owned()))
+            .is_some_and(|wl_surface| wl_surface == *surface.wl_surface());
+        if focused {
+            if let Some(window) = self.window_for_surface(surface.wl_surface()) {
+                self.publish_active_window(&window);
+            }
+        }
+    }
+
+    fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.title_changed(surface);
+    }
+
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
         // Do not send a configure here, the initial configure
         // of a xdg_surface has to be sent during the commit if

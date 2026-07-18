@@ -158,15 +158,11 @@ impl<BackendData: Backend> RustDEState<BackendData> {
                     #[allow(irrefutable_let_patterns)]
                     if let Some(toplevel) = element.0.toplevel() {
                         let mode_changed = toplevel.with_pending_state(|state| {
-                            if let Some(current_mode) = state.decoration_mode {
-                                let new_mode = if current_mode
-                                    == zxdg_toplevel_decoration_v1::Mode::ClientSide
-                                {
-                                    zxdg_toplevel_decoration_v1::Mode::ServerSide
-                                } else {
-                                    zxdg_toplevel_decoration_v1::Mode::ClientSide
-                                };
-                                state.decoration_mode = Some(new_mode);
+                            if state.decoration_mode
+                                != Some(zxdg_toplevel_decoration_v1::Mode::ServerSide)
+                            {
+                                state.decoration_mode =
+                                    Some(zxdg_toplevel_decoration_v1::Mode::ServerSide);
                                 true
                             } else {
                                 false
@@ -333,6 +329,7 @@ impl<BackendData: Backend> RustDEState<BackendData> {
                         if let Some(surface) = window.0.x11_surface() {
                             self.xwm.as_mut().unwrap().raise_window(surface).unwrap();
                         }
+                        self.publish_active_window(&window);
                         keyboard.set_focus(self, Some(window.into()), serial);
                         return;
                     }
@@ -369,6 +366,7 @@ impl<BackendData: Backend> RustDEState<BackendData> {
                 if let Some(surface) = window.0.x11_surface() {
                     self.xwm.as_mut().unwrap().raise_window(surface).unwrap();
                 }
+                self.publish_active_window(&window);
                 keyboard.set_focus(self, Some(window.into()), serial);
                 return;
             }

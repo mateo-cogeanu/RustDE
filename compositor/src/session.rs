@@ -1,10 +1,69 @@
-use std::{path::PathBuf, process::Command};
+use std::{fs, path::PathBuf, process::Command};
+
+use smithay::{
+    desktop::WindowSurface,
+    reexports::wayland_server::Resource,
+    wayland::{compositor::with_states, shell::xdg::XdgToplevelSurfaceData},
+};
 
 use tracing::{error, info};
 
-use crate::state::{Backend, RustDEState};
+use crate::{
+    shell::WindowElement,
+    state::{Backend, RustDEState},
+};
 
 impl<BackendData: Backend + 'static> RustDEState<BackendData> {
+    /// Publish the focused application's identity for the Qt menu bar. The
+    /// runtime file is private to the logged-in session and intentionally
+    /// tiny, so the shell can recover cleanly if it is restarted.
+    pub fn publish_active_window(&self, window: &WindowElement) {
+        let (title, app_id, native_id, process_id) = match window.0.underlying_surface() {
+            WindowSurface::Wayland(surface) => {
+                let (title, app_id) = with_states(surface.wl_surface(), |states| {
+                    states
+                        .data_map
+                        .get::<XdgToplevelSurfaceData>()
+                        .map(|attributes| {
+                            let attributes = attributes.lock().unwrap();
+                            (
+                                attributes.title.clone().unwrap_or_default(),
+                                attributes.app_id.clone().unwrap_or_default(),
+                            )
+                        })
+                        .unwrap_or_default()
+                });
+                let process_id = surface
+                    .wl_surface()
+                    .client()
+                    .and_then(|client| client.get_credentials(&self.display_handle).ok())
+                    .map(|credentials| credentials.pid as u32)
+                    .unwrap_or(0);
+                (title, app_id, 0, process_id)
+            }
+            #[cfg(feature = "xwayland")]
+            WindowSurface::X11(surface) => {
+                (surface.title(), surface.class(), surface.window_id(), 0)
+            }
+        };
+
+        let sanitize = |value: String| value.replace(['\t', '\n', '\r'], " ");
+        let Some(runtime_directory) = std::env::var_os("XDG_RUNTIME_DIR") else {
+            return;
+        };
+        let path = PathBuf::from(runtime_directory).join("rustde-active-window");
+        let record = format!(
+            "{}\t{}\t{}\t{}\n",
+            sanitize(title),
+            sanitize(app_id),
+            native_id,
+            process_id
+        );
+        if let Err(error) = fs::write(path, record) {
+            tracing::debug!(%error, "Could not publish active-window metadata");
+        }
+    }
+
     /// Starts the graphical desktop surface after the Wayland socket and outputs exist.
     pub fn start_desktop_shell(&self) {
         if std::env::var_os("RUSTDE_NO_SHELL").is_some() {

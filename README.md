@@ -13,8 +13,9 @@ controls and type are anti-aliased and remain crisp under fractional scaling.
 - `rustde`: a Smithay-based compositor with native DRM/udev, libseat, libinput, EGL, Vulkan/GBM,
   multi-GPU, hardware cursor, clipboard, drag-and-drop, layer shell, fractional scaling, screen capture,
   XDG shell, server-side decorations and optional XWayland support.
-- `rustde-shell`: a Qt Quick desktop shell with a translucent menu bar, animated dock, live clock,
-  session menu and searchable glass-style launcher populated from the machine's installed applications.
+- `rustde-shell`: a Qt Quick desktop shell with a translucent global application menu, animated and
+  persistent application dock, live system status, session menu, and searchable glass-style launcher
+  populated from the machine's installed desktop entries.
 - A Wayland-session entry and launcher for display managers.
 - A native nested mode for development without replacing the current session.
 
@@ -86,9 +87,14 @@ select **RustDE** in the display manager. You can also run `rustde-session` from
 | Ctrl + Alt + Backspace | End the RustDE session |
 | Ctrl + Alt + F1…F12 | Switch virtual terminal |
 
-The dock launches the preferred Qt file manager, browser and terminal, and the menu bar offers logout
-and power-off actions. Managed windows have a draggable server-side title bar with macOS-style traffic
-lights. Maximize and RustDE fullscreen stay below the menu bar so the window controls remain visible.
+The dock displays each application's real desktop icon. Open the launcher, then drag an application
+onto the dock to pin it; right-click a dock icon to open it or remove it. Pins persist between sessions.
+
+The top bar follows the focused application and displays the real File/Edit/View-style menus exported
+through the standard DBusMenu protocol. Applications that do not export a global menu keep their own
+in-window menu instead of receiving fake actions. Managed windows have a draggable, rounded
+server-side title bar with macOS-style traffic lights. Maximize and RustDE fullscreen stay below the
+menu bar so the window controls remain visible.
 
 ## Configuration
 

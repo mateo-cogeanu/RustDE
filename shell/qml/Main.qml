@@ -24,6 +24,7 @@ Item {
         sourceComponent: root.surfaceKind === "wallpaper" ? wallpaperComponent
                          : root.surfaceKind === "panel" ? panelComponent
                          : root.surfaceKind === "dock" ? dockComponent
+                         : root.surfaceKind === "appmenu" ? appMenuComponent
                          : launcherComponent
     }
 
@@ -119,63 +120,97 @@ Item {
                 anchors.rightMargin: 10
                 spacing: 1
 
+                ToolButton {
+                    id: desktopMenuButton
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    contentItem: Image {
+                        source: "image://theme/view-grid-symbolic"
+                        sourceSize: Qt.size(32, 32)
+                        width: 18
+                        height: 18
+                    }
+                    background: Rectangle {
+                        radius: 7
+                        color: desktopMenuButton.hovered ? "#24ffffff" : "transparent"
+                    }
+                    onClicked: root.shellController.toggleLauncherWindow()
+                }
+
+                Image {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    source: "image://theme/" + root.shellController.activeAppIcon
+                    sourceSize: Qt.size(36, 36)
+                    smooth: true
+                }
+                Label {
+                    Layout.maximumWidth: 190
+                    text: root.shellController.activeAppName
+                    color: root.primaryText
+                    font.pixelSize: 13
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
                 Repeater {
-                    model: [
-                        { label: "◉", bold: true, action: "launcher" },
-                        { label: "RustDE", bold: true, action: "launcher" },
-                        { label: "File", bold: false, action: "" },
-                        { label: "Edit", bold: false, action: "" },
-                        { label: "View", bold: false, action: "" },
-                        { label: "Window", bold: false, action: "" },
-                        { label: "Help", bold: false, action: "" }
-                    ]
+                    model: globalMenu.menus
                     delegate: ToolButton {
-                        id: menuEntry
+                        id: exportedMenuButton
                         required property var modelData
                         implicitHeight: 30
                         leftPadding: 9
                         rightPadding: 9
+                        enabled: exportedMenuButton.modelData.enabled
                         contentItem: Label {
-                            text: menuEntry.modelData.label
+                            text: exportedMenuButton.modelData.label
                             color: root.primaryText
                             font.pixelSize: 13
-                            font.bold: menuEntry.modelData.bold
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignHCenter
                         }
                         background: Rectangle {
                             radius: 7
-                            color: menuEntry.down ? "#36ffffff" : menuEntry.hovered ? "#24ffffff" : "transparent"
-                            border.color: menuEntry.hovered ? "#20ffffff" : "transparent"
+                            color: exportedMenuButton.down ? "#36ffffff"
+                                  : exportedMenuButton.hovered ? "#24ffffff" : "transparent"
                         }
                         onClicked: {
-                            if (menuEntry.modelData.action === "launcher")
-                                root.shellController.toggleLauncherWindow()
+                            const position = exportedMenuButton.mapToItem(null, 0, 0)
+                            globalMenu.openMenu(exportedMenuButton.modelData, Math.round(position.x))
                         }
                     }
                 }
 
                 Item { Layout.fillWidth: true }
 
-                Repeater {
-                    model: ["Wi-Fi", "Sound", "92%"]
-                    delegate: ToolButton {
-                        id: statusEntry
-                        required property string modelData
-                        implicitHeight: 30
-                        leftPadding: 8
-                        rightPadding: 8
-                        contentItem: Label {
-                            text: statusEntry.modelData
-                            color: root.primaryText
-                            font.pixelSize: 12
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            radius: 7
-                            color: statusEntry.hovered ? "#24ffffff" : "transparent"
-                        }
+                Label {
+                    visible: root.shellController.networkText.length > 0
+                    text: root.shellController.networkText
+                    color: root.primaryText
+                    font.pixelSize: 12
+                    leftPadding: 7
+                    rightPadding: 7
+                }
+                ToolButton {
+                    id: audioButton
+                    implicitHeight: 30
+                    contentItem: Image {
+                        source: "image://theme/audio-volume-high-symbolic"
+                        sourceSize: Qt.size(32, 32)
+                        width: 17
+                        height: 17
                     }
+                    ToolTip.text: "Audio"
+                    ToolTip.visible: hovered
+                    background: Rectangle { radius: 7; color: audioButton.hovered ? "#24ffffff" : "transparent" }
+                }
+                Label {
+                    visible: root.shellController.batteryText.length > 0
+                    text: root.shellController.batteryText
+                    color: root.primaryText
+                    font.pixelSize: 12
+                    leftPadding: 7
+                    rightPadding: 7
                 }
                 ToolButton {
                     id: clockButton
@@ -195,13 +230,9 @@ Item {
                     implicitHeight: 30
                     contentItem: Label { text: "Power"; color: root.primaryText; font.pixelSize: 12 }
                     background: Rectangle { radius: 7; color: sessionButton.hovered ? "#24ffffff" : "transparent" }
-                    onClicked: sessionMenu.open()
-                    Menu {
-                        id: sessionMenu
-                        y: sessionButton.height
-                        MenuItem { text: "Log out"; onTriggered: root.shellController.logout() }
-                        MenuSeparator {}
-                        MenuItem { text: "Power off"; onTriggered: root.shellController.powerOff() }
+                    onClicked: {
+                        const position = sessionButton.mapToItem(null, 0, 0)
+                        globalMenu.openSessionMenu(Math.round(position.x + sessionButton.width - 292))
                     }
                 }
             }
@@ -243,24 +274,83 @@ Item {
                 color: "#a8ffffff"
             }
 
+            DropArea {
+                id: dockDropArea
+                anchors.fill: parent
+                z: 20
+                onDropped: drop => {
+                    const desktopId = drop.getDataAsString("application/x-rustde-desktop-id")
+                    if (desktopId.length > 0) {
+                        root.shellController.pinDesktopId(desktopId)
+                        drop.acceptProposedAction()
+                    }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                radius: 23
+                visible: dockDropArea.containsDrag
+                color: "#244da3ff"
+                border.width: 2
+                border.color: "#b8cbe2ff"
+            }
+
             RowLayout {
                 anchors.centerIn: parent
                 spacing: 9
+                ToolButton {
+                    id: launcherDockButton
+                    implicitWidth: 62
+                    implicitHeight: 62
+                    hoverEnabled: true
+                    ToolTip.text: "Applications"
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 300
+                    contentItem: Item {
+                        Image {
+                            id: launcherDockIcon
+                            anchors.centerIn: parent
+                            width: 44
+                            height: 44
+                            source: "image://theme/view-grid-symbolic"
+                            sourceSize: Qt.size(88, 88)
+                            smooth: true
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            visible: launcherDockIcon.status !== Image.Ready
+                            text: "R"
+                            color: root.primaryText
+                            font.pixelSize: 22
+                            font.bold: true
+                        }
+                    }
+                    background: Rectangle {
+                        radius: 15
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: launcherDockButton.hovered ? "#53ffffff" : "#32ffffff" }
+                            GradientStop { position: 1; color: launcherDockButton.hovered ? "#2528384c" : "#18131a26" }
+                        }
+                        border.width: 1
+                        border.color: launcherDockButton.hovered ? "#8cffffff" : "#34ffffff"
+                    }
+                    onClicked: root.shellController.toggleLauncherWindow()
+                }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 43
+                    color: "#5affffff"
+                }
                 Repeater {
-                    model: [
-                        { icon: "view-grid-symbolic", fallback: "R", tip: "Applications", action: "launcher" },
-                        { icon: "system-file-manager", fallback: "Files", tip: "Files", action: "files" },
-                        { icon: "web-browser", fallback: "Web", tip: "Web browser", action: "browser" },
-                        { icon: "utilities-terminal", fallback: ">_", tip: "Terminal", action: "terminal" },
-                        { icon: "preferences-system", fallback: "Set", tip: "System settings", action: "" }
-                    ]
+                    model: root.shellController.pinnedApplications
                     delegate: ToolButton {
                         id: dockButton
                         required property var modelData
                         implicitWidth: 62
                         implicitHeight: 62
                         hoverEnabled: true
-                        ToolTip.text: dockButton.modelData.tip
+                        ToolTip.text: dockButton.modelData.name + "\nRight-click to remove from Dock"
                         ToolTip.visible: hovered
                         ToolTip.delay: 350
                         transform: Scale {
@@ -278,15 +368,15 @@ Item {
                                 width: 43
                                 height: 43
                                 sourceSize: Qt.size(86, 86)
-                                source: "image://theme/" + dockButton.modelData.icon
+                                source: dockButton.modelData.icon ? "image://theme/" + dockButton.modelData.icon : ""
                                 smooth: true
                             }
                             Label {
                                 anchors.centerIn: parent
                                 visible: dockIcon.status !== Image.Ready
-                                text: dockButton.modelData.fallback
+                                text: dockButton.modelData.name.length ? dockButton.modelData.name.charAt(0).toUpperCase() : "•"
                                 color: root.primaryText
-                                font.pixelSize: dockButton.modelData.fallback.length > 2 ? 11 : 20
+                                font.pixelSize: 20
                                 font.bold: true
                             }
                         }
@@ -299,14 +389,63 @@ Item {
                             border.width: 1
                             border.color: dockButton.hovered ? "#8cffffff" : "#34ffffff"
                         }
-                        onClicked: {
-                            if (dockButton.modelData.action === "launcher") root.shellController.toggleLauncherWindow()
-                            else if (dockButton.modelData.action === "files") root.shellController.openHome()
-                            else if (dockButton.modelData.action === "browser") root.shellController.openBrowser()
-                            else if (dockButton.modelData.action === "terminal") root.shellController.openTerminal()
+                        onClicked: root.shellController.launchApplication(dockButton.modelData)
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: root.shellController.unpinApplication(dockButton.modelData.desktopId)
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Component {
+        id: appMenuComponent
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 5
+                radius: 17
+                color: "#d91b2230"
+                border.width: 1
+                border.color: "#85ffffff"
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 7
+                radius: 15
+                color: "#c52a3344"
+            }
+            ListView {
+                anchors.fill: parent
+                anchors.margins: 8
+                clip: true
+                spacing: 1
+                model: globalMenu.menuItems
+                delegate: ToolButton {
+                    id: appMenuAction
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 35
+                    enabled: appMenuAction.modelData.enabled
+                    leftPadding: 13
+                    rightPadding: 13
+                    contentItem: Label {
+                        text: appMenuAction.modelData.label
+                        color: appMenuAction.enabled ? root.primaryText : root.secondaryText
+                        font.pixelSize: 13
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    background: Rectangle {
+                        radius: 9
+                        color: appMenuAction.down ? "#3f78adff"
+                              : appMenuAction.hovered ? "#2dffffff" : "transparent"
+                    }
+                    onClicked: globalMenu.activateMenuItem(appMenuAction.modelData.id)
+                }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             }
         }
     }
@@ -367,7 +506,10 @@ Item {
                         font.weight: Font.DemiBold
                     }
                     Item { Layout.fillWidth: true }
-                    Label { text: root.shellController.applications.length + " apps"; color: root.secondaryText }
+                    Label {
+                        text: "Drag an app to the Dock  •  " + root.shellController.applications.length + " apps"
+                        color: root.secondaryText
+                    }
                 }
 
                 TextField {
@@ -404,9 +546,25 @@ Item {
                         width: appGrid.cellWidth - 10
                         height: appGrid.cellHeight - 10
                         onClicked: {
-                            root.shellController.launch(appButton.modelData.exec)
+                            root.shellController.launchApplication(appButton.modelData)
                             root.shellController.toggleLauncherWindow()
                         }
+                        DragHandler {
+                            id: appDrag
+                            target: null
+                            acceptedButtons: Qt.LeftButton
+                        }
+                        Drag.active: appDrag.active
+                        Drag.source: appButton
+                        Drag.dragType: Drag.Automatic
+                        Drag.supportedActions: Qt.CopyAction
+                        Drag.keys: ["rustde-application"]
+                        Drag.mimeData: {
+                            "application/x-rustde-desktop-id": appButton.modelData.desktopId,
+                            "text/plain": appButton.modelData.name
+                        }
+                        Drag.hotSpot.x: appButton.width / 2
+                        Drag.hotSpot.y: appButton.height / 2
                         contentItem: Column {
                             spacing: 8
                             anchors.centerIn: parent
@@ -439,6 +597,24 @@ Item {
                                     color: root.primaryText
                                     font.pixelSize: 23
                                     font.bold: true
+                                }
+                                Rectangle {
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    width: 18
+                                    height: 18
+                                    radius: 9
+                                    visible: root.shellController.pinnedApplications.length >= 0
+                                             && root.shellController.isPinned(appButton.modelData.desktopId)
+                                    color: "#d94b87ff"
+                                    border.color: "#c8ffffff"
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: "✓"
+                                        color: "white"
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
                                 }
                             }
                             Label {

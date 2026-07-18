@@ -21,7 +21,14 @@ fn main() {
     )
     .expect("failed to embed QML");
 
-    let packages = ["Qt6Core", "Qt6Gui", "Qt6Qml", "Qt6Quick", "Qt6Network"];
+    let packages = [
+        "Qt6Core",
+        "Qt6DBus",
+        "Qt6Gui",
+        "Qt6Qml",
+        "Qt6Quick",
+        "Qt6Network",
+    ];
     let mut includes = Vec::new();
     let mut link_paths = Vec::new();
     let mut libraries = Vec::new();
