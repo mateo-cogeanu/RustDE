@@ -26,6 +26,13 @@ impl<BackendData: Backend + 'static> RustDEState<BackendData> {
         if let Some(socket) = &self.socket_name {
             command.env("WAYLAND_DISPLAY", socket);
         }
+        // A bare TTY does not advertise itself as a Wayland session, and
+        // XWayland may already have populated DISPLAY. Force the desktop shell
+        // to use our Wayland socket so its layer-shell roles are honored.
+        command
+            .env("XDG_SESSION_TYPE", "wayland")
+            .env("QT_QPA_PLATFORM", "wayland")
+            .env("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
         #[cfg(feature = "xwayland")]
         if let Some(display) = self.xdisplay {
             command.env("DISPLAY", format!(":{display}"));

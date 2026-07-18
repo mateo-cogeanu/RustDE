@@ -25,19 +25,19 @@ Item {
 
     Window {
         id: wallpaper
-        visible: true
-        color: "transparent"
-        flags: Qt.FramelessWindowHint
-        width: Screen.width
-        height: Screen.height
-        title: "RustDE Desktop"
-
         LayerShell.Window.scope: "rustde-wallpaper"
         LayerShell.Window.layer: LayerShell.Window.LayerBackground
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
                                    | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft
         LayerShell.Window.exclusionZone: -1
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        width: Screen.width
+        height: Screen.height
+        title: "RustDE Desktop"
+        visible: true
 
         Rectangle {
             anchors.fill: parent
@@ -51,19 +51,19 @@ Item {
 
     Window {
         id: panel
-        visible: true
-        color: "transparent"
-        flags: Qt.FramelessWindowHint
-        width: Screen.width
-        height: 48
-        title: "RustDE Panel"
-
         LayerShell.Window.scope: "rustde-panel"
         LayerShell.Window.layer: LayerShell.Window.LayerTop
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft
                                    | LayerShell.Window.AnchorRight
         LayerShell.Window.exclusionZone: height
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        width: Screen.width
+        height: 48
+        title: "RustDE Panel"
+        visible: true
 
         Rectangle {
             anchors.fill: parent
@@ -155,17 +155,17 @@ Item {
 
     Window {
         id: launcher
+        LayerShell.Window.scope: "rustde-launcher"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.exclusionZone: 0
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+
         visible: false
         color: "transparent"
         flags: Qt.FramelessWindowHint
         width: Math.min(820, Screen.width - 48)
         height: Math.min(600, Screen.height - 96)
         title: "Applications"
-
-        LayerShell.Window.scope: "rustde-launcher"
-        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.exclusionZone: 0
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
 
         Shortcut { sequence: "Escape"; onActivated: launcher.visible = false }
 

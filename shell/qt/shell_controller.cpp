@@ -244,5 +244,9 @@ int rustde_qt_main(int argc, char **argv)
     if (engine.rootObjects().isEmpty()) {
         return 1;
     }
+
+    // The shell's windows have their layer roles now. Do not leak this setting
+    // into ordinary Qt applications launched from the panel or app grid.
+    qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
     return application.exec();
 }

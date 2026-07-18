@@ -137,6 +137,10 @@ impl<BackendData: Backend> RustDEState<BackendData> {
                 if let Some(socket) = &self.socket_name {
                     command.env("WAYLAND_DISPLAY", socket);
                 }
+                command
+                    .env("XDG_SESSION_TYPE", "wayland")
+                    .env("QT_QPA_PLATFORM", "wayland")
+                    .env("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
                 #[cfg(feature = "xwayland")]
                 if let Some(display) = self.xdisplay {
                     command.env("DISPLAY", format!(":{display}"));
