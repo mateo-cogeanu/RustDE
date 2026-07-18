@@ -8,12 +8,16 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <LayerShellQt/Window>
 #include <QLocalServer>
 #include <QLocalSocket>
-#include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QProcess>
 #include <QQuickImageProvider>
+#include <QQuickItem>
+#include <QQuickView>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSet>
@@ -120,6 +124,11 @@ void ShellController::openTerminal() const
         }
     }
     qWarning("RustDE could not find a terminal; set RUSTDE_TERMINAL");
+}
+
+void ShellController::toggleLauncherWindow()
+{
+    Q_EMIT toggleLauncher();
 }
 
 void ShellController::logout() const
@@ -236,17 +245,108 @@ int rustde_qt_main(int argc, char **argv)
         }
     });
 
-    QQmlApplicationEngine engine;
+    QQmlEngine engine;
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
     engine.rootContext()->setContextProperty(QStringLiteral("controller"), &controller);
-    engine.loadData(QByteArray(reinterpret_cast<const char *>(RUSTDE_QML), RUSTDE_QML_LEN),
-                    QUrl(QStringLiteral("qrc:/rustde/Main.qml")));
-    if (engine.rootObjects().isEmpty()) {
+
+    QQmlComponent component(&engine);
+    component.setData(QByteArray(reinterpret_cast<const char *>(RUSTDE_QML), RUSTDE_QML_LEN),
+                      QUrl(QStringLiteral("qrc:/rustde/Main.qml")));
+    if (component.isError()) {
+        qCritical("RustDE could not load its Qt shell: %s", qPrintable(component.errorString()));
         return 1;
     }
 
-    // The shell's windows have their layer roles now. Do not leak this setting
-    // into ordinary Qt applications launched from the panel or app grid.
-    qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
+    using LayerWindow = LayerShellQt::Window;
+    QQuickView wallpaper(&engine, nullptr);
+    QQuickView panel(&engine, nullptr);
+    QQuickView launcher(&engine, nullptr);
+
+    const auto configureWindow = [](QQuickView &window,
+                                    const char *scope,
+                                    LayerWindow::Layer layer,
+                                    LayerWindow::Anchors anchors,
+                                    int exclusionZone,
+                                    LayerWindow::KeyboardInteractivity keyboard) {
+        // This is intentionally the first operation on the QQuickView. The
+        // layer role must exist before Qt creates the native Wayland window.
+        LayerWindow *surface = LayerWindow::get(&window);
+        surface->setScope(QString::fromLatin1(scope));
+        surface->setLayer(layer);
+        surface->setAnchors(anchors);
+        surface->setExclusiveZone(exclusionZone);
+        surface->setKeyboardInteractivity(keyboard);
+    };
+
+    configureWindow(wallpaper,
+                    "rustde-wallpaper",
+                    LayerWindow::LayerBackground,
+                    LayerWindow::Anchors{LayerWindow::AnchorTop,
+                                         LayerWindow::AnchorRight,
+                                         LayerWindow::AnchorBottom,
+                                         LayerWindow::AnchorLeft},
+                    -1,
+                    LayerWindow::KeyboardInteractivityNone);
+    configureWindow(panel,
+                    "rustde-panel",
+                    LayerWindow::LayerTop,
+                    LayerWindow::Anchors{LayerWindow::AnchorTop,
+                                         LayerWindow::AnchorLeft,
+                                         LayerWindow::AnchorRight},
+                    48,
+                    LayerWindow::KeyboardInteractivityNone);
+    configureWindow(launcher,
+                    "rustde-launcher",
+                    LayerWindow::LayerOverlay,
+                    {},
+                    0,
+                    LayerWindow::KeyboardInteractivityExclusive);
+
+    const QUrl qmlUrl(QStringLiteral("qrc:/rustde/Main.qml"));
+    const auto installContent = [&component, &engine, &qmlUrl](QQuickView &view, const char *kind) {
+        QVariantMap properties;
+        properties.insert(QStringLiteral("surfaceKind"), QString::fromLatin1(kind));
+        QObject *content = component.createWithInitialProperties(properties, engine.rootContext());
+        if (!content) {
+            qCritical("RustDE could not create its %s UI: %s", kind, qPrintable(component.errorString()));
+            return false;
+        }
+        view.setResizeMode(QQuickView::SizeRootObjectToView);
+        view.setContent(qmlUrl, &component, content);
+        return true;
+    };
+
+    if (!installContent(wallpaper, "wallpaper") || !installContent(panel, "panel")
+        || !installContent(launcher, "launcher")) {
+        return 1;
+    }
+
+    const QSize screenSize = application.primaryScreen() ? application.primaryScreen()->geometry().size() : QSize(1280, 720);
+    wallpaper.setTitle(QStringLiteral("RustDE Desktop"));
+    wallpaper.setColor(Qt::transparent);
+    wallpaper.setFlags(Qt::FramelessWindowHint);
+    wallpaper.resize(screenSize);
+
+    panel.setTitle(QStringLiteral("RustDE Panel"));
+    panel.setColor(Qt::transparent);
+    panel.setFlags(Qt::FramelessWindowHint);
+    panel.resize(screenSize.width(), 48);
+
+    launcher.setTitle(QStringLiteral("Applications"));
+    launcher.setColor(Qt::transparent);
+    launcher.setFlags(Qt::FramelessWindowHint);
+    launcher.resize(std::min(820, screenSize.width() - 48), std::min(600, screenSize.height() - 96));
+
+    QObject::connect(&controller, &ShellController::toggleLauncher, &launcher, [&launcher]() {
+        const bool show = !launcher.isVisible();
+        launcher.setVisible(show);
+        if (show && launcher.rootObject()) {
+            QMetaObject::invokeMethod(launcher.rootObject(), "prepareLauncher", Qt::QueuedConnection);
+        }
+    });
+
+    wallpaper.show();
+    panel.show();
+
     return application.exec();
 }

@@ -3,44 +3,28 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Window
-import org.kde.layershell 1.0 as LayerShell
 
 Item {
     id: root
-    width: 0
-    height: 0
+    required property string surfaceKind
     readonly property var shellController: controller
 
-    Connections {
-        target: root.shellController
-        function onToggleLauncher() {
-            launcher.visible = !launcher.visible
-            if (launcher.visible) {
-                search.text = ""
-                search.forceActiveFocus()
-            }
-        }
+    function prepareLauncher() {
+        if (surfaceLoader.item && surfaceLoader.item.prepare)
+            surfaceLoader.item.prepare()
     }
 
-    Window {
-        id: wallpaper
-        LayerShell.Window.scope: "rustde-wallpaper"
-        LayerShell.Window.layer: LayerShell.Window.LayerBackground
-        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
-                                   | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft
-        LayerShell.Window.exclusionZone: -1
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    Loader {
+        id: surfaceLoader
+        anchors.fill: parent
+        sourceComponent: root.surfaceKind === "wallpaper" ? wallpaperComponent
+                         : root.surfaceKind === "panel" ? panelComponent
+                         : launcherComponent
+    }
 
-        color: "transparent"
-        flags: Qt.FramelessWindowHint
-        width: Screen.width
-        height: Screen.height
-        title: "RustDE Desktop"
-        visible: true
-
+    Component {
+        id: wallpaperComponent
         Rectangle {
-            anchors.fill: parent
             gradient: Gradient {
                 GradientStop { position: 0.0; color: "#08111f" }
                 GradientStop { position: 0.48; color: "#112d46" }
@@ -49,24 +33,9 @@ Item {
         }
     }
 
-    Window {
-        id: panel
-        LayerShell.Window.scope: "rustde-panel"
-        LayerShell.Window.layer: LayerShell.Window.LayerTop
-        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft
-                                   | LayerShell.Window.AnchorRight
-        LayerShell.Window.exclusionZone: height
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-
-        color: "transparent"
-        flags: Qt.FramelessWindowHint
-        width: Screen.width
-        height: 48
-        title: "RustDE Panel"
-        visible: true
-
+    Component {
+        id: panelComponent
         Rectangle {
-            anchors.fill: parent
             color: "#ed08111f"
             border.color: "#285d7588"
             border.width: 1
@@ -82,10 +51,7 @@ Item {
                     text: "◈  Applications"
                     font.bold: true
                     palette.buttonText: "#edf8ff"
-                    onClicked: {
-                        launcher.visible = true
-                        search.forceActiveFocus()
-                    }
+                    onClicked: root.shellController.toggleLauncherWindow()
                     background: Rectangle {
                         radius: 9
                         color: applicationsButton.hovered ? "#2867e8f9" : "transparent"
@@ -153,29 +119,25 @@ Item {
         }
     }
 
-    Window {
-        id: launcher
-        LayerShell.Window.scope: "rustde-launcher"
-        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.exclusionZone: 0
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
-
-        visible: false
-        color: "transparent"
-        flags: Qt.FramelessWindowHint
-        width: Math.min(820, Screen.width - 48)
-        height: Math.min(600, Screen.height - 96)
-        title: "Applications"
-
-        Shortcut { sequence: "Escape"; onActivated: launcher.visible = false }
-
+    Component {
+        id: launcherComponent
         Rectangle {
-            anchors.fill: parent
+            id: launcherContent
             radius: 24
             antialiasing: true
             color: "#fa0a1525"
             border.color: "#395fb5c8"
             border.width: 1
+
+            function prepare() {
+                search.text = ""
+                search.forceActiveFocus()
+            }
+
+            Shortcut {
+                sequence: "Escape"
+                onActivated: root.shellController.toggleLauncherWindow()
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -202,7 +164,7 @@ Item {
                         color: "#16283b"
                         border.color: search.activeFocus ? "#5dcce0" : "#315064"
                     }
-                    Keys.onEscapePressed: launcher.visible = false
+                    Keys.onEscapePressed: root.shellController.toggleLauncherWindow()
                 }
 
                 GridView {
@@ -226,7 +188,7 @@ Item {
                         display: AbstractButton.TextUnderIcon
                         onClicked: {
                             root.shellController.launch(appButton.modelData.exec)
-                            launcher.visible = false
+                            root.shellController.toggleLauncherWindow()
                         }
                         contentItem: Column {
                             spacing: 7

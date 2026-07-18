@@ -31,8 +31,7 @@ impl<BackendData: Backend + 'static> RustDEState<BackendData> {
         // to use our Wayland socket so its layer-shell roles are honored.
         command
             .env("XDG_SESSION_TYPE", "wayland")
-            .env("QT_QPA_PLATFORM", "wayland")
-            .env("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+            .env("QT_QPA_PLATFORM", "wayland");
         #[cfg(feature = "xwayland")]
         if let Some(display) = self.xdisplay {
             command.env("DISPLAY", format!(":{display}"));

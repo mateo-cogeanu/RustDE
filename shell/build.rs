@@ -4,6 +4,8 @@ fn main() {
     println!("cargo:rerun-if-changed=qml/Main.qml");
     println!("cargo:rerun-if-changed=qt/shell_controller.h");
     println!("cargo:rerun-if-changed=qt/shell_controller.cpp");
+    println!("cargo:rerun-if-env-changed=LAYERSHELLQT_INCLUDE_DIR");
+    println!("cargo:rerun-if-env-changed=LAYERSHELLQT_LIB_DIR");
 
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is set by Cargo"));
     let qml = fs::read("qml/Main.qml").expect("failed to read qml/Main.qml");
@@ -37,6 +39,7 @@ fn main() {
     }
 
     let moc = find_moc();
+    let layer_shell_include = find_layer_shell_include();
     let moc_output = out_dir.join("moc_shell_controller.cpp");
     let mut moc_command = Command::new(&moc);
     for include in &includes {
@@ -58,6 +61,7 @@ fn main() {
         .file(moc_output)
         .include("qt")
         .include(&out_dir)
+        .include(layer_shell_include)
         .includes(includes)
         .flag_if_supported("-Wno-deprecated-declarations")
         .compile("rustde_qt_shell");
@@ -72,6 +76,33 @@ fn main() {
     for library in libraries {
         println!("cargo:rustc-link-lib=dylib={library}");
     }
+    if let Some(directory) = env::var_os("LAYERSHELLQT_LIB_DIR") {
+        println!(
+            "cargo:rustc-link-search=native={}",
+            PathBuf::from(directory).display()
+        );
+    }
+    println!("cargo:rustc-link-lib=dylib=LayerShellQtInterface");
+}
+
+fn find_layer_shell_include() -> PathBuf {
+    let candidates = env::var_os("LAYERSHELLQT_INCLUDE_DIR")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain([
+            PathBuf::from("/usr/include"),
+            PathBuf::from("/usr/local/include"),
+        ]);
+
+    for candidate in candidates {
+        if candidate.join("LayerShellQt/Window").is_file() {
+            return candidate;
+        }
+    }
+    panic!(
+        "LayerShellQt headers were not found; install layer-shell-qt and set \
+         LAYERSHELLQT_INCLUDE_DIR if it is in a custom location"
+    );
 }
 
 fn find_moc() -> PathBuf {

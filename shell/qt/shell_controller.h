@@ -18,6 +18,7 @@ public:
     Q_INVOKABLE void openHome() const;
     Q_INVOKABLE void openBrowser() const;
     Q_INVOKABLE void openTerminal() const;
+    Q_INVOKABLE void toggleLauncherWindow();
     Q_INVOKABLE void logout() const;
     Q_INVOKABLE void powerOff() const;
 
