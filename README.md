@@ -5,8 +5,8 @@ compositor and desktop session—not a terminal UI, not a framebuffer demo, and 
 to be a desktop.
 
 It can start on a bare TTY, take control of DRM/KMS outputs and libinput devices, and run ordinary
-Wayland and X11 applications. The desktop shell uses GTK 4's retained graphics scene and Pango text,
-so controls and type are anti-aliased and remain crisp under fractional scaling.
+Wayland and X11 applications. The desktop shell uses Qt 6's hardware-accelerated scene graph, so
+controls and type are anti-aliased and remain crisp under fractional scaling.
 
 ## What is here
 
@@ -27,12 +27,12 @@ session restore and a lock screen are the next major subsystems.
 You need a current Rust toolchain and development packages for:
 
 - Wayland, libxkbcommon, udev, libinput, libseat, libdrm, GBM and EGL
-- GTK 4 (4.10 or newer) and gtk4-layer-shell
+- Qt 6.5 or newer (`qt6-base` and `qt6-declarative`) and `layer-shell-qt`
 - XWayland if X11 application compatibility is wanted
 - `dbus-run-session`, `loginctl` and `systemctl` for the supplied session/session menu
 
-The exact package names differ by distribution. Both the GTK development package and the
-gtk4-layer-shell development package are required at compile time.
+On Arch Linux, the shell dependencies are `qt6-base`, `qt6-declarative`, and `layer-shell-qt`.
+The exact package names differ on other distributions.
 
 ## Build and try it safely
 

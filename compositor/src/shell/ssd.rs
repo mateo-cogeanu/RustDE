@@ -34,11 +34,11 @@ pub struct HeaderBar {
     pub maximize_button: SolidColorBuffer,
 }
 
-const BG_COLOR: [f32; 4] = [0.75f32, 0.9f32, 0.78f32, 1f32];
-const MAX_COLOR: [f32; 4] = [1f32, 0.965f32, 0.71f32, 1f32];
-const CLOSE_COLOR: [f32; 4] = [1f32, 0.66f32, 0.612f32, 1f32];
-const MAX_COLOR_HOVER: [f32; 4] = [0.71f32, 0.624f32, 0f32, 1f32];
-const CLOSE_COLOR_HOVER: [f32; 4] = [0.75f32, 0.11f32, 0.016f32, 1f32];
+const BG_COLOR: [f32; 4] = [0.035, 0.067, 0.11, 1.0];
+const MAX_COLOR: [f32; 4] = [0.08, 0.15, 0.2, 1.0];
+const CLOSE_COLOR: [f32; 4] = [0.13, 0.16, 0.2, 1.0];
+const MAX_COLOR_HOVER: [f32; 4] = [0.13, 0.47, 0.55, 1.0];
+const CLOSE_COLOR_HOVER: [f32; 4] = [0.78, 0.16, 0.18, 1.0];
 
 pub const HEADER_BAR_HEIGHT: i32 = 32;
 const BUTTON_HEIGHT: u32 = HEADER_BAR_HEIGHT as u32;

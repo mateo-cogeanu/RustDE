@@ -23,7 +23,9 @@ use smithay::{
     utils::{Buffer, Logical, Rectangle, Size, Transform, user_data::UserDataMap},
 };
 
-pub static CLEAR_COLOR: Color32F = Color32F::new(0.8, 0.8, 0.9, 1.0);
+// Match the desktop background so alpha/rounded client corners never reveal
+// a bright rectangle while the wallpaper surface is mapping or absent.
+pub static CLEAR_COLOR: Color32F = Color32F::new(0.03, 0.055, 0.09, 1.0);
 pub static CLEAR_COLOR_FULLSCREEN: Color32F = Color32F::new(0.0, 0.0, 0.0, 0.0);
 
 pub struct PointerElement {
